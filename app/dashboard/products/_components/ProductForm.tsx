@@ -1,7 +1,20 @@
+// Product create and edit form for the catalog.
+// Create mode stores field values in the product-create-draft session key.
+// Edit mode loads GET /products/:id and never reads or writes that draft.
 "use client";
 
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { AlertBanner } from "@/components/shared/AlertBanner";
+import { DataTableShell } from "@/components/shared/DataTableShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,9 +32,29 @@ import { formatPeso, getErrorMessage } from "@/lib/utils";
 import { BinLocationSelect } from "./BinLocationSelect";
 import { useFormDraft } from "@/lib/utils/useFormDraft";
 
+const PRODUCT_CREATE_DRAFT_KEY = "product-create-draft";
+
 interface ProductFormProps {
   product?: Product;
   onSaved?: (product?: Product) => void;
+}
+
+interface ProductDraftState {
+  values: ProductFormData;
+  setValues: Dispatch<SetStateAction<ProductFormData>>;
+  clear: () => void;
+}
+
+// Wraps the alternate-UoM block in DataTableShell on the edit page only.
+function UomFrame({
+  edit,
+  children,
+}: {
+  edit: boolean;
+  children: ReactNode;
+}) {
+  if (edit) return <DataTableShell>{children}</DataTableShell>;
+  return <>{children}</>;
 }
 
 const createEmptyForm = (): ProductFormData => ({
@@ -82,8 +115,16 @@ const effectiveUomPrice = (
 const formatEffective = (value: number | null) =>
   value === null ? "—" : formatPeso(value);
 
-export function ProductForm({ product, onSaved }: ProductFormProps) {
-  const [formData, setFormData] = useState<ProductFormData>(createEmptyForm);
+function ProductFormEditor({
+  product,
+  onSaved,
+  draftState,
+}: ProductFormProps & { draftState?: ProductDraftState }) {
+  const [localFormData, setLocalFormData] =
+    useState<ProductFormData>(createEmptyForm);
+  const formData = draftState?.values ?? localFormData;
+  const setFormData = draftState?.setValues ?? setLocalFormData;
+  const usingDraft = Boolean(draftState);
   const [binLabel, setBinLabel] = useState("");
   const [editDetail, setEditDetail] = useState<Product | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -205,6 +246,8 @@ export function ProductForm({ product, onSaved }: ProductFormProps) {
   };
 
   useEffect(() => {
+    if (usingDraft) return;
+
     if (isEdit) {
       if (editDetail) initFromProduct(editDetail);
       return;
@@ -213,7 +256,7 @@ export function ProductForm({ product, onSaved }: ProductFormProps) {
     setFormData(createEmptyForm());
     setBinLabel("");
     setIsDirty(false);
-  }, [isEdit, editDetail]);
+  }, [isEdit, editDetail, usingDraft]);
 
   const updateField = <K extends keyof ProductFormData>(
     field: K,
@@ -479,6 +522,9 @@ export function ProductForm({ product, onSaved }: ProductFormProps) {
           name: formData.name.trim(),
         };
 
+      if (usingDraft) {
+        draftState?.clear();
+      }
       onSaved?.(savedProduct);
     } catch (err: any) {
       if (
@@ -522,26 +568,14 @@ export function ProductForm({ product, onSaved }: ProductFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {error && (
-        <div className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {error}
-        </div>
-      )}
+      {error && <AlertBanner variant="error" message={error} />}
 
       {detailError && (
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
-          <div className="flex items-center justify-between gap-3">
-            <span>{detailError} Showing list data, which may be outdated.</span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={retryDetail}
-            >
-              Retry
-            </Button>
-          </div>
-        </div>
+        <AlertBanner
+          variant="warning"
+          message={`${detailError} Showing list data, which may be outdated.`}
+          onRetry={retryDetail}
+        />
       )}
 
       <div className="grid gap-3 md:grid-cols-2">
@@ -767,6 +801,7 @@ export function ProductForm({ product, onSaved }: ProductFormProps) {
         </div>
       </div>
 
+      <UomFrame edit={isEdit}>
       <div className="rounded-lg border p-3">
         <div className="mb-1 flex items-center justify-between gap-2">
           <div>
@@ -958,6 +993,7 @@ export function ProductForm({ product, onSaved }: ProductFormProps) {
           </div>
         )}
       </div>
+      </UomFrame>
 
       <div className="flex items-center gap-2">
         <input
@@ -1014,4 +1050,48 @@ export function ProductForm({ product, onSaved }: ProductFormProps) {
       </div>
     </form>
   );
+}
+
+// Stores the add-product fields in sessionStorage and clears them after a successful save.
+function CreateProductForm({ onSaved }: ProductFormProps) {
+  const initialForm = useMemo(() => createEmptyForm(), []);
+  const [values, setValues, clearDraft] = useFormDraft<ProductFormData>(
+    PRODUCT_CREATE_DRAFT_KEY,
+    initialForm,
+  );
+  const dropDraft = useRef(false);
+
+  useEffect(() => {
+    if (!dropDraft.current) return;
+    try {
+      sessionStorage.removeItem(PRODUCT_CREATE_DRAFT_KEY);
+    } catch {
+      // Ignore storage failures. The cleared values are already empty.
+    }
+  }, [values]);
+
+  // Clears the draft, then drops the key again after the hook rewrites it.
+  const clearCreateDraft = () => {
+    dropDraft.current = true;
+    clearDraft();
+  };
+
+  return (
+    <ProductFormEditor
+      onSaved={onSaved}
+      draftState={{
+        values,
+        setValues,
+        clear: clearCreateDraft,
+      }}
+    />
+  );
+}
+
+// Edit mode skips the create draft. Add mode is the only caller of useFormDraft.
+export function ProductForm(props: ProductFormProps) {
+  if (props.product) {
+    return <ProductFormEditor {...props} />;
+  }
+  return <CreateProductForm onSaved={props.onSaved} />;
 }
