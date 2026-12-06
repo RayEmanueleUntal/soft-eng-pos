@@ -47,9 +47,9 @@ interface CatalogCache {
 let memoryCache: CatalogCache | null = null;
 let inFlight: Promise<BinProductItem[]> | null = null;
 
-function readCache(): BinProductItem[] | null {
+function readCacheEntry(): CatalogCache | null {
   if (memoryCache && Date.now() - memoryCache.fetchedAt < CACHE_TTL_MS) {
-    return memoryCache.products;
+    return memoryCache;
   }
   if (typeof window !== "undefined") {
     try {
@@ -58,7 +58,7 @@ function readCache(): BinProductItem[] | null {
         const parsed: CatalogCache = JSON.parse(raw);
         if (Date.now() - parsed.fetchedAt < CACHE_TTL_MS) {
           memoryCache = parsed;
-          return parsed.products;
+          return parsed;
         }
       }
     } catch {
@@ -68,8 +68,15 @@ function readCache(): BinProductItem[] | null {
   return null;
 }
 
-function writeCache(products: BinProductItem[]) {
-  const entry: CatalogCache = { products, fetchedAt: Date.now() };
+function readCache(): BinProductItem[] | null {
+  return readCacheEntry()?.products ?? null;
+}
+
+// `fetchedAt` is the timestamp of the last FULL catalog scan. Single-product
+// syncs pass the existing timestamp through so they don't extend the cache's
+// freshness window — only a complete refetch may do that.
+function writeCache(products: BinProductItem[], fetchedAt = Date.now()) {
+  const entry: CatalogCache = { products, fetchedAt };
   memoryCache = entry;
   if (typeof window !== "undefined") {
     try {
@@ -128,20 +135,22 @@ function toBinProductItem(p: ProductDetailResponse): BinProductItem {
 export async function syncBinCatalogProduct(
   productId: number,
 ): Promise<void> {
-  const cached = readCache();
-  if (!cached) return;
+  const entry = readCacheEntry();
+  if (!entry) return;
   try {
     const response = await apiClient.get<ProductDetailResponse>(
       `/products/${productId}`,
     );
     const item = toBinProductItem(response.data);
-    const index = cached.findIndex((p) => p.id === productId);
+    const index = entry.products.findIndex((p) => p.id === productId);
     if (index >= 0) {
-      cached[index] = item;
+      entry.products[index] = item;
     } else {
-      cached.push(item);
+      entry.products.push(item);
     }
-    writeCache(cached);
+    // Preserve the full-fetch timestamp — a row update must not extend the
+    // cache's freshness window.
+    writeCache(entry.products, entry.fetchedAt);
   } catch {
     // Leave the cache as-is; the next cold fetch will be correct.
   }

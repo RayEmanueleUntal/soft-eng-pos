@@ -54,9 +54,19 @@ export function AddCustomerModal({
   });
 
   // Strips grouping separators and currency symbols but keeps digits and a
-  // single decimal point (max 2 decimal places).
+  // single decimal point (max 2 decimal places). A lone comma with <=2
+  // trailing digits is treated as a decimal separator (comma-decimal
+  // keyboards); commas in larger groups are treated as thousands separators.
   const sanitizeCreditLimit = (raw: string) => {
-    const cleaned = raw.replace(/[,\s₱]/g, "");
+    let cleaned = raw.replace(/[\s₱]/g, "");
+    const commaCount = (cleaned.match(/,/g) ?? []).length;
+    if (!cleaned.includes(".") && commaCount === 1) {
+      const [intPart, decPart] = cleaned.split(",");
+      if (/^\d+$/.test(intPart) && /^\d{1,2}$/.test(decPart)) {
+        cleaned = `${intPart}.${decPart}`;
+      }
+    }
+    cleaned = cleaned.replace(/,/g, "");
     const dotIndex = cleaned.indexOf(".");
     if (dotIndex === -1) return cleaned.replace(/[^\d]/g, "");
     const intPart = cleaned.slice(0, dotIndex).replace(/[^\d]/g, "");
@@ -64,7 +74,7 @@ export function AddCustomerModal({
       .slice(dotIndex + 1)
       .replace(/[^\d]/g, "")
       .slice(0, 2);
-    return `${intPart}.${decPart}`;
+    return `${intPart || "0"}.${decPart}`;
   };
 
   // Formats the integer part with commas while preserving decimals.
