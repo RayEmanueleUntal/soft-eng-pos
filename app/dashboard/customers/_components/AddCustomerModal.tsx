@@ -1,15 +1,13 @@
 "use client";
 
+// Add/edit customer modal on the shared FormModal.
+// Also used by the POS cart for quick customer creation — keep the props API.
+// API failures are reported inline and via optional onError (page banner).
+
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { FormModal } from "@/components/shared/FormModal";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   createCustomer,
   updateCustomer,
@@ -27,7 +25,8 @@ interface AddCustomerModalProps {
   mode: "add" | "edit";
   onClose: () => void;
   onSuccess: (customer: Customer) => void;
-  customer?: Customer | null; // Optional: works for editing too!
+  onError?: (message: string) => void;
+  customer?: Customer | null;
 }
 
 export function AddCustomerModal({
@@ -35,27 +34,25 @@ export function AddCustomerModal({
   onClose,
   mode,
   onSuccess,
+  onError,
   customer,
 }: AddCustomerModalProps) {
-  // 1. Local state (Name, Contact, Type, Wholesale fields)
-  // 2. Inline validation (Name required, wholesale needs company & limit)
-  // 3. API submit (POST /customers if new, PATCH /customers/:id if editing)
-  // 4. Returns:
   const [name, setName] = useState(customer?.name ?? "");
-
   const [contactNumber, setContactNumber] = useState(
     customer?.contact_number ?? "",
   );
-
   const [type, setType] = useState<CustomerType>(customer?.type ?? "RETAIL");
-
   const [companyName, setCompanyName] = useState(
     customer?.wholesale?.company_name ?? "",
   );
-
-  const [creditLimit, setCreditLimit] = useState(
-    customer?.wholesale?.credit_limit?.toString() ?? "",
-  );
+  // Stored as digits only; rendered with thousand separators for readability.
+  const [creditLimit, setCreditLimit] = useState(() => {
+    const limit = customer?.wholesale?.credit_limit;
+    return limit != null ? String(Math.trunc(limit)) : "";
+  });
+  const creditLimitDisplay = creditLimit
+    ? Number(creditLimit).toLocaleString("en-US")
+    : "";
 
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState("");
@@ -67,18 +64,15 @@ export function AddCustomerModal({
       setFormError("Customer name is required.");
       return;
     }
-
     if (!contactNumber.trim()) {
       setFormError("Contact number is required.");
       return;
     }
-
     if (type === "WHOLESALE") {
       if (!companyName.trim()) {
         setFormError("Company name is required for wholesale customers.");
         return;
       }
-
       if (!creditLimit || Number(creditLimit) < 1) {
         setFormError(
           "A valid credit limit is required for wholesale customers.",
@@ -113,39 +107,36 @@ export function AddCustomerModal({
         onSuccess(savedCustomer);
       }
     } catch (error) {
-      console.error("Failed to save customer:", error);
-
-      setFormError(
-        getErrorMessage(error, "Failed to save customer. Please try again."),
+      const message = getErrorMessage(
+        error,
+        "Failed to save customer. Please try again.",
       );
+      setFormError(message);
+      onError?.(message);
     } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[500px]">
-        <DialogHeader>
-          <DialogTitle>
-            {mode === "add" ? "Add New Customer" : "Edit Customer"}
-          </DialogTitle>
-          <DialogDescription>
-            {mode === "add"
-            ? "Fill in the details below to register a retail or wholesale customer."
-            : "Update the customer's profile information."}
-          </DialogDescription>
-        </DialogHeader>
-
-
-
-
-        {/* All inputs: Name, Contact, Type (Retail vs Wholesale), Company, Credit */}
-        <div className="grid gap-3 py-4">
-        <div className="grid gap-2">
-          <label className="text-sm font-medium">Customer <span className="text-destructive">*</span></label>
-
+    <FormModal
+      open={isOpen}
+      onOpenChange={(open) => !open && onClose()}
+      title={mode === "add" ? "Add New Customer" : "Edit Customer"}
+      description={
+        mode === "add"
+          ? "Fill in the details below to register a retail or wholesale customer."
+          : "Update the customer's profile information."
+      }
+      size="md"
+    >
+      <div className="grid gap-3 py-2">
+        <div className="grid gap-1.5">
+          <Label htmlFor="customer-name">
+            Customer <span className="text-destructive">*</span>
+          </Label>
           <Input
+            id="customer-name"
             placeholder="e.g. Juan Dela Cruz"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -153,10 +144,12 @@ export function AddCustomerModal({
           />
         </div>
 
-        <div className="grid gap-2">
-          <label className="text-sm font-medium">Contact Number <span className="text-destructive">*</span></label>
-
+        <div className="grid gap-1.5">
+          <Label htmlFor="customer-contact">
+            Contact Number <span className="text-destructive">*</span>
+          </Label>
           <Input
+            id="customer-contact"
             placeholder="e.g. 09171234567"
             value={contactNumber}
             onChange={(e) => setContactNumber(e.target.value)}
@@ -164,21 +157,20 @@ export function AddCustomerModal({
           />
         </div>
 
-        <div className="grid gap-2">
-          <label
-              className={`text-sm font-medium ${
-                mode === "edit" ? "text-muted-foreground" : ""
-              }`}
-            >
-              Customer Type
-            </label>
-
+        <div className="grid gap-1.5">
+          <Label
+            htmlFor="customer-type"
+            className={mode === "edit" ? "text-muted-foreground" : ""}
+          >
+            Customer Type
+          </Label>
           <select
-            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-50"            
+            id="customer-type"
+            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-2 text-sm disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-50"
             value={type}
             onChange={(e) => setType(e.target.value as CustomerType)}
-            disabled={isSaving || mode === "edit"}          
-            >
+            disabled={isSaving || mode === "edit"}
+          >
             <option value="RETAIL">Retail</option>
             <option value="WHOLESALE">Wholesale</option>
           </select>
@@ -186,10 +178,12 @@ export function AddCustomerModal({
 
         {type === "WHOLESALE" && (
           <>
-            <div className="grid gap-2">
-              <label className="text-sm font-medium">Company Name<span className="text-destructive">*</span></label>
-
+            <div className="grid gap-1.5">
+              <Label htmlFor="customer-company">
+                Company Name <span className="text-destructive">*</span>
+              </Label>
               <Input
+                id="customer-company"
                 placeholder="e.g. Dela Cruz Trading Enterprises"
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
@@ -197,15 +191,19 @@ export function AddCustomerModal({
               />
             </div>
 
-            <div className="grid gap-2">
-              <label className="text-sm font-medium">Credit Limit (PHP)<span className="text-destructive">*</span></label>
-
+            <div className="grid gap-1.5">
+              <Label htmlFor="customer-credit-limit">
+                Credit Limit (PHP) <span className="text-destructive">*</span>
+              </Label>
               <Input
-                type="number"
-                min="1"
-                placeholder="50000"
-                value={creditLimit}
-                onChange={(e) => setCreditLimit(e.target.value)}
+                id="customer-credit-limit"
+                type="text"
+                inputMode="numeric"
+                placeholder="50,000"
+                value={creditLimitDisplay}
+                onChange={(e) =>
+                  setCreditLimit(e.target.value.replace(/[^\d]/g, ""))
+                }
                 disabled={isSaving}
               />
             </div>
@@ -214,20 +212,15 @@ export function AddCustomerModal({
 
         {formError && <p className="text-sm text-destructive">{formError}</p>}
       </div>
-        
-        
-        
-        
-        
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button onClick={handleSubmit} disabled={isSaving}>
-            {isSaving ? "Saving..." : "Save Customer"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="outline" onClick={onClose} disabled={isSaving}>
+          Cancel
+        </Button>
+        <Button onClick={handleSubmit} disabled={isSaving}>
+          {isSaving ? "Saving..." : "Save Customer"}
+        </Button>
+      </div>
+    </FormModal>
   );
 }

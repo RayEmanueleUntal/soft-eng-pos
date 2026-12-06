@@ -13,6 +13,7 @@ import {
   InventoryItem,
 } from "@/lib/inventory/types";
 import { apiClient } from "@/lib/api";
+import { invalidateBinCatalogCache } from "@/lib/bin-locations/bin-products";
 import { getApiErrorMessage } from "@/lib/inventory/api-error";
 import { FormModal } from "@/components/shared/FormModal";
 
@@ -164,6 +165,7 @@ function BinForm({ item, onClose, onSaved }: BinFormProps) {
         binId: newBinId,
       });
 
+      invalidateBinCatalogCache();
       onSaved();
       onClose();
     } catch (err) {

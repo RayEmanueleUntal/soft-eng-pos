@@ -15,6 +15,7 @@ import {
 } from "@/lib/products/types";
 import { useProductCategories } from "@/lib/products/product-categories";
 import { apiClient } from "@/lib/api";
+import { invalidateBinCatalogCache } from "@/lib/bin-locations/bin-products";
 import { formatPeso, getErrorMessage } from "@/lib/utils";
 import { BinLocationSelect } from "./BinLocationSelect";
 import { useFormDraft } from "@/lib/utils/useFormDraft";
@@ -479,6 +480,7 @@ export function ProductForm({ product, onSaved }: ProductFormProps) {
           name: formData.name.trim(),
         };
 
+      invalidateBinCatalogCache();
       onSaved?.(savedProduct);
     } catch (err: any) {
       if (

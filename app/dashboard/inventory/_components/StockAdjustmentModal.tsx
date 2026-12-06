@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import { InventoryItem } from "@/lib/inventory/types";
 import { apiClient } from "@/lib/api";
+import { invalidateBinCatalogCache } from "@/lib/bin-locations/bin-products";
 import {
   adjustInventory,
   StockMovementResponse,
@@ -219,6 +220,7 @@ function AdjustmentForm({
         reason: reason.trim(),
       });
 
+      invalidateBinCatalogCache();
       onSaved(movement, selectedItem);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to adjust stock.");
