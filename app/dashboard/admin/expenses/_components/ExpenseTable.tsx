@@ -20,7 +20,6 @@ import {
   ExpenseDto,
 } from "@/lib/admin/expense-types";
 import { formatPeso } from "@/lib/utils";
-import { TablePagination } from "@/components/ui/table-pagination";
 
 const COLUMN_COUNT = 7;
 
@@ -44,12 +43,7 @@ function getPaymentBadgeVariant(method: string) {
 interface ExpenseTableProps {
   expenses: ExpenseDto[];
   loading: boolean;
-  page: number;
-  totalPages: number;
-  total: number;
-  pageSize: number;
   fetchingId: number | null;
-  onPageChange: (page: number) => void;
   onEdit: (expense: ExpenseDto) => void;
   onDelete: (expense: ExpenseDto) => void;
 }
@@ -76,18 +70,12 @@ function formatStaffName(expense: ExpenseDto): string {
 export function ExpenseTable({
   expenses,
   loading,
-  page,
-  totalPages,
-  total,
-  pageSize,
   fetchingId,
-  onPageChange,
   onEdit,
   onDelete,
 }: ExpenseTableProps) {
   return (
-    <div className="space-y-4">
-      <div className="overflow-x-auto rounded-[4px] border border-input bg-card shadow-[0px_4px_0px_rgba(15,23,42,0.08)]">
+    <div className="overflow-x-auto">
         <Table>
           <TableHeader className="bg-muted border-b border-border">
             <TableRow>
@@ -188,17 +176,6 @@ export function ExpenseTable({
             )}
           </TableBody>
         </Table>
-      </div>
-
-      <TablePagination
-        page={page}
-        totalPages={totalPages}
-        totalItems={total}
-        pageSize={pageSize}
-        itemLabel="expenses"
-        loading={loading}
-        onPageChange={onPageChange}
-      />
     </div>
   );
 }

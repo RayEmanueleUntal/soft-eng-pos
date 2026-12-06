@@ -4,7 +4,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MovementFilterBar } from "@/app/dashboard/inventory/adjustments/_components/MovementFilterBar";
 import { StockMovementHistoryTable } from "@/app/dashboard/inventory/adjustments/_components/StockMovementHistoryTable";
+import { AlertBanner } from "@/components/shared/AlertBanner";
+import { DataTableShell } from "@/components/shared/DataTableShell";
+import { PageShell } from "@/components/shared/PageShell";
 import {
   InventoryItem,
   InventoryResponse,
@@ -17,12 +21,8 @@ import {
   StockMovementResponse,
   StockMovementsQueryParams,
 } from "@/lib/inventory/stock-movement-api";
-import { Button } from "@/components/ui/button";
-import { CheckCircle2 } from "lucide-react";
 import { apiClient } from "@/lib/api";
 import { getErrorMessage } from "@/lib/utils";
-import { PageHeader } from "@/components/ui/pageheader";
-import { TablePagination } from "@/components/ui/table-pagination";
 
 import { SortKey } from "@/components/ui/sort-select";
 import { mapMovementSortKeyToApiParams } from "@/lib/utils/sort";
@@ -343,8 +343,8 @@ export default function InventoryAdjustmentsPage() {
     Boolean(materialFilter) ||
     categoryFilter !== "ALL" ||
     Boolean(startDate) ||
-    Boolean(endDate);
-  sortKey !== "DEFAULT";
+    Boolean(endDate) ||
+    sortKey !== "DEFAULT";
 
   const handleResetFilters = () => {
     setSearch("");
@@ -360,95 +360,83 @@ export default function InventoryAdjustmentsPage() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-background min-h-[calc(100vh-4rem)] space-y-5">
-      <div className="shrink-0 mt-4 mb-4">
-        {/* Header Bar */}
-        <PageHeader
-          header="Stock Movements & Adjustments"
-          subheader="Audit inventory logs, filter movements, and record physical count adjustments."
-        />
-      </div>
+    <PageShell
+      title="Stock Movements & Adjustments"
+      subtitle="Audit inventory logs, filter movements, and record physical count adjustments."
+    >
+      <MovementFilterBar
+        search={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setPage(1);
+        }}
+        typeFilter={typeFilter}
+        onTypeFilterChange={(val) => {
+          setTypeFilter(val);
+          setPage(1);
+        }}
+        categoryFilter={categoryFilter}
+        onCategoryFilterChange={(val) => {
+          setCategoryFilter(val);
+          setPage(1);
+        }}
+        categories={categoriesList}
+        startDate={startDate}
+        onStartDateChange={(val) => {
+          setStartDate(val);
+          setPage(1);
+        }}
+        endDate={endDate}
+        onEndDateChange={(val) => {
+          setEndDate(val);
+          setPage(1);
+        }}
+        sortKey={sortKey}
+        onSortKeyChange={(val) => {
+          setSortKey(val);
+          setPage(1);
+        }}
+        hasActiveFilters={hasActiveFilters}
+        onResetFilters={handleResetFilters}
+        onRefresh={() => loadMovements()}
+        onAdjustmentSuccess={handleAdjustmentSuccess}
+      />
 
-      {/* Success Banner */}
       {successMessage && (
-        <div className="shrink-0 mb-3 flex items-center justify-between gap-2 text-xs font-sans p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-[4px] animate-in fade-in duration-200">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-            <span>{successMessage}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSuccessMessage(null)}
-            className="text-emerald-700 hover:text-emerald-950 font-mono text-xs px-1"
-          >
-            ✕
-          </button>
-        </div>
+        <AlertBanner
+          variant="success"
+          message={successMessage}
+          onDismiss={() => setSuccessMessage(null)}
+        />
       )}
 
-      {/* Movements Table */}
-      <div className="rounded-[4px] border border-border bg-card shadow-sm overflow-hidden flex-1 p-4 space-y-4">
-        {error ? (
-          <div className="flex items-center justify-between gap-3 rounded-[2px] border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive">
-            <span>{error}</span>
-            <Button variant="outline" size="sm" onClick={() => loadMovements()}>
-              Retry
-            </Button>
-          </div>
-        ) : (
-          <StockMovementHistoryTable
-            movements={movements}
-            staffMap={staffMap}
-            loading={loading}
-            search={search}
-            totalCount={totalCount}
-            onSearchChange={(val) => {
-              setSearch(val);
-              setPage(1);
-            }}
-            typeFilter={typeFilter}
-            onTypeFilterChange={(val) => {
-              setTypeFilter(val);
-              setPage(1);
-            }}
-            categoryFilter={categoryFilter}
-            onCategoryFilterChange={(val) => {
-              setCategoryFilter(val);
-              setPage(1);
-            }}
-            categoriesList={categoriesList}
-            startDate={startDate}
-            onStartDateChange={(val) => {
-              setStartDate(val);
-              setPage(1);
-            }}
-            endDate={endDate}
-            onEndDateChange={(val) => {
-              setEndDate(val);
-              setPage(1);
-            }}
-            sortKey={sortKey}
-            onSortKeyChange={(val) => {
-              setSortKey(val);
-              setPage(1);
-            }}
-            hasActiveFilters={hasActiveFilters}
-            onResetFilters={handleResetFilters}
-            onRefresh={() => loadMovements()}
-            onAdjustmentSuccess={handleAdjustmentSuccess}
-          />
-        )}
-
-        <TablePagination
-          page={page}
-          totalPages={totalPages}
-          totalItems={totalCount}
-          pageSize={PAGE_LIMIT}
-          itemLabel="movements"
-          loading={loading}
-          onPageChange={setPage}
+      {error && (
+        <AlertBanner
+          variant="error"
+          message={error}
+          onRetry={() => loadMovements()}
         />
-      </div>
-    </div>
+      )}
+
+      <DataTableShell
+        title="Stock Movement History"
+        totalRecords={totalCount}
+        pagination={{
+          page,
+          totalPages,
+          totalItems: totalCount,
+          pageSize: PAGE_LIMIT,
+          itemLabel: "movements",
+          loading,
+          onPageChange: setPage,
+        }}
+      >
+        <StockMovementHistoryTable
+          movements={movements}
+          staffMap={staffMap}
+          loading={loading}
+        />
+      </DataTableShell>
+    </PageShell>
   );
 }

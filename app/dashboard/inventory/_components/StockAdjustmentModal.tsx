@@ -10,7 +10,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -32,7 +31,7 @@ import {
 } from "@/lib/inventory/stock-movement-api";
 import { allowsDecimals, roundQty } from "@/lib/inventory/uom";
 import { ProductPicker } from "./ProductPicker";
-import { Plus } from "lucide-react";
+import { AlertBanner } from "@/components/shared/AlertBanner";
 
 interface UomOption {
   uom: string;
@@ -400,11 +399,7 @@ function AdjustmentForm({
         </>
       )}
 
-      {error && (
-        <div className="rounded-[4px] border border-destructive/50 bg-destructive/10 p-2.5 text-xs text-destructive">
-          {error}
-        </div>
-      )}
+      {error && <AlertBanner variant="error" message={error} />}
 
       <DialogFooter className="mt-2">
         <Button
