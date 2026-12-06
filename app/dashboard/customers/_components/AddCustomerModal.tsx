@@ -86,7 +86,13 @@ export function AddCustomerModal({
     const formattedInt = intPart ? Number(intPart).toLocaleString("en-US") : "0";
     return decPart === null ? formattedInt : `${formattedInt}${decPart}`;
   };
-  const creditLimitDisplay = formatCreditLimit(creditLimit);
+  const [creditLimitFocused, setCreditLimitFocused] = useState(false);
+  // While focused the raw ungrouped value is shown so edits/backspaces never
+  // re-interpret a displayed thousands comma as a decimal point; grouping
+  // commas are applied on blur.
+  const creditLimitDisplay = creditLimitFocused
+    ? creditLimit
+    : formatCreditLimit(creditLimit);
 
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState("");
@@ -236,6 +242,8 @@ export function AddCustomerModal({
                 placeholder="50,000.00"
                 value={creditLimitDisplay}
                 onChange={(e) => setCreditLimit(sanitizeCreditLimit(e.target.value))}
+                onFocus={() => setCreditLimitFocused(true)}
+                onBlur={() => setCreditLimitFocused(false)}
                 disabled={isSaving}
               />
             </div>
