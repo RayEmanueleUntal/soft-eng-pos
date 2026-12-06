@@ -1,8 +1,11 @@
+// Floating panel primitive for filters and small menus.
+// Class names come from the project cn helper so date popovers can render.
+// Content positioning stays with the Base UI popover.
 "use client"
 
 import * as React from "react"
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 function Popover({ ...props }: PopoverPrimitive.Root.Props) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />

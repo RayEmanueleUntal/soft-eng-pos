@@ -42,6 +42,11 @@ export async function getCustomers(
   return response.data;
 }
 
+export async function getCustomerById(id: number): Promise<Customer> {
+  const response = await apiClient.get<Customer>(`/customers/${id}`);
+  return response.data;
+}
+
 export async function getCustomerOverdueStatus(
   customerId: number,
 ): Promise<CustomerOverdueStatus> {

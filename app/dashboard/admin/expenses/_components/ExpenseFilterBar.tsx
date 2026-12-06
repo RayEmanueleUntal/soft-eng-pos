@@ -1,13 +1,13 @@
 // Filter bar for the admin Expenses page of the POS system.
-// Controls category, payment method and a start/end date range; the page owns the filter state.
+// Search filters the loaded page in the parent. Category, payment method, and dates stay server filters.
 // Used only by /dashboard/admin/expenses.
 "use client";
 
 import { Plus, RefreshCw, X } from "lucide-react";
 
+import { FilterBarShell, FilterField } from "@/components/shared/FilterBarShell";
 import { Button } from "@/components/ui/button";
 import { DateRangeFilter } from "@/components/ui/date-range-filter";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -29,6 +29,8 @@ import {
 } from "@/lib/analytics/types";
 
 interface ExpenseFilterBarProps {
+  search: string;
+  onSearchChange: (value: string) => void;
   filters: ExpenseFilters;
   onFiltersChange: (filters: ExpenseFilters) => void;
   onCreate: () => void;
@@ -43,8 +45,10 @@ export function isInvalidDateRange(filters: ExpenseFilters): boolean {
   );
 }
 
-// Renders the filter controls and a Clear button.
+// Renders search plus the category, payment method, and date filters.
 export function ExpenseFilterBar({
+  search,
+  onSearchChange,
   filters,
   onFiltersChange,
   onRefresh,
@@ -52,7 +56,8 @@ export function ExpenseFilterBar({
   loading = false,
 }: ExpenseFilterBarProps) {
   const hasActiveFilters = Boolean(
-    filters.category ||
+    search ||
+      filters.category ||
       filters.payment_method ||
       filters.startDate ||
       filters.endDate,
@@ -67,9 +72,52 @@ export function ExpenseFilterBar({
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-end gap-2.5">
-        <div className="flex flex-col gap-2">
-          <Label>Category</Label>
+      <FilterBarShell
+        columns={5}
+        search={{
+          value: search,
+          onChange: onSearchChange,
+          placeholder: "Search category, payment, amount, or notes...",
+        }}
+        action={
+          <div className="flex items-center gap-2">
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  onSearchChange("");
+                  onFiltersChange({ ...EMPTY_EXPENSE_FILTERS });
+                }}
+                className="h-9 px-2 text-xs rounded-[2px] text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5 mr-1" />
+                Clear
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={onRefresh}
+              disabled={loading}
+              className="h-9 w-9 rounded-[2px] shrink-0"
+              title="Refresh expenses"
+              aria-label="Refresh expenses"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+              />
+            </Button>
+            <Button
+              onClick={onCreate}
+              className="h-9 bg-[#0060B2] hover:bg-[#004888] text-white font-semibold text-xs tracking-wide rounded-md px-3 flex items-center gap-1.5 shadow-none"
+            >
+              <Plus className="h-4 w-4" /> New Expense
+            </Button>
+          </div>
+        }
+      >
+        <FilterField label="Category">
           <Select
             value={filters.category || "ALL"}
             onValueChange={(value) =>
@@ -80,7 +128,7 @@ export function ExpenseFilterBar({
               })
             }
           >
-            <SelectTrigger className="!h-8 w-[180px] text-xs rounded-[2px]">
+            <SelectTrigger className="w-full !h-9 text-sm rounded-[2px]">
               <SelectValue placeholder="All Categories">
                 {(value: string) =>
                   value === "ALL"
@@ -93,15 +141,9 @@ export function ExpenseFilterBar({
               </SelectValue>
             </SelectTrigger>
             <SelectContent alignItemWithTrigger={false}>
-              <SelectItem value="ALL" className="text-xs">
-                All Categories
-              </SelectItem>
+              <SelectItem value="ALL">All Categories</SelectItem>
               {EXPENSE_CATEGORIES.map((category) => (
-                <SelectItem
-                  key={category}
-                  value={category}
-                  className="text-xs"
-                >
+                <SelectItem key={category} value={category}>
                   {formatTitleCase(
                     EXPENSE_CATEGORY_LABELS[category] ?? category,
                   )}
@@ -109,10 +151,9 @@ export function ExpenseFilterBar({
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </FilterField>
 
-        <div className="flex flex-col gap-2">
-          <Label>Payment Method</Label>
+        <FilterField label="Payment Method">
           <Select
             value={filters.payment_method || "ALL"}
             onValueChange={(value) =>
@@ -123,7 +164,7 @@ export function ExpenseFilterBar({
               })
             }
           >
-            <SelectTrigger className="!h-8 w-[170px] text-xs rounded-[2px]">
+            <SelectTrigger className="w-full !h-9 text-sm rounded-[2px]">
               <SelectValue placeholder="All Payment Methods">
                 {(value: string) =>
                   value === "ALL"
@@ -133,18 +174,15 @@ export function ExpenseFilterBar({
               </SelectValue>
             </SelectTrigger>
             <SelectContent alignItemWithTrigger={false}>
-              <SelectItem value="ALL" className="text-xs">
-                All Payment Methods
-              </SelectItem>
+              <SelectItem value="ALL">All Payment Methods</SelectItem>
               {PAYMENT_METHODS.map((method) => (
-                <SelectItem key={method} value={method} className="text-xs">
+                <SelectItem key={method} value={method}>
                   {formatPaymentMethodLabel(method)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        </div>
-
+        </FilterField>
 
         <DateRangeFilter
           startDate={filters.startDate}
@@ -155,44 +193,9 @@ export function ExpenseFilterBar({
           onEndDateChange={(endDate) =>
             onFiltersChange({ ...filters, endDate })
           }
+          inputClassName="h-9"
         />
-
-        {hasActiveFilters && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onFiltersChange({ ...EMPTY_EXPENSE_FILTERS })}
-            className="h-8 px-2 text-xs rounded-[2px] text-muted-foreground hover:text-foreground"
-          >
-            <X className="h-3.5 w-3.5 mr-1" />
-            Clear
-          </Button>
-        )}
-
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={onRefresh}
-          disabled={loading}
-          className="h-8 w-8 rounded-[2px] shrink-0"
-          title="Refresh expenses"
-          aria-label="Refresh expenses"
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-          />
-        </Button>
-
-        {/* New Expense Button (Furthest Right) */}
-        <div className="ml-auto">
-          <Button
-            onClick={onCreate}
-            className="h-8 bg-[#0060B2] hover:bg-[#004888] text-white font-semibold text-xs tracking-wide rounded-sm px-3 flex items-center gap-1.5 shadow-sm"
-          >
-            <Plus className="h-4 w-4" /> New Expense
-          </Button>
-        </div>
-      </div>
+      </FilterBarShell>
 
       {invalidRange && (
         <p className="text-xs text-destructive">

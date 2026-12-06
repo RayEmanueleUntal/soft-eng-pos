@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import { InventoryItem } from "@/lib/inventory/types";
 import { apiClient } from "@/lib/api";
+import { syncBinCatalogProduct } from "@/lib/bin-locations/bin-products";
 import {
   stockIn,
   stockOut,
@@ -325,6 +326,7 @@ export function StockMovementModal({
         movement = await stockOut(params);
       }
 
+      void syncBinCatalogProduct(item.id);
       onSuccess(movement);
       onOpenChange(false);
       setQuantity("");
