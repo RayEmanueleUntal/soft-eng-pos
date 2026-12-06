@@ -80,6 +80,73 @@ function writeCache(products: BinProductItem[]) {
   }
 }
 
+interface ProductDetailResponse {
+  id: number;
+  sku?: string | null;
+  name: string;
+  categoryId?: number | null;
+  category?: { id?: number; name?: string | null } | null;
+  category_name?: string | null;
+  size_dimensions?: string | null;
+  thread_type?: string | null;
+  material_grade?: string | null;
+  current_quantity?: number;
+  binId?: number | null;
+  bin_location?: {
+    aisle_number?: string | null;
+    shelf_location?: string | null;
+  } | null;
+  bin_aisle_number?: string | null;
+  bin_shelf_location?: string | null;
+}
+
+function toBinProductItem(p: ProductDetailResponse): BinProductItem {
+  return {
+    id: p.id,
+    sku: p.sku ?? null,
+    name: p.name,
+    categoryId: p.categoryId ?? p.category?.id ?? null,
+    category_name: p.category?.name ?? p.category_name ?? null,
+    size_dimensions: p.size_dimensions ?? null,
+    thread_type: p.thread_type ?? null,
+    material_grade: p.material_grade ?? null,
+    current_quantity: Number(p.current_quantity ?? 0),
+    binId: p.binId ?? null,
+    bin_aisle_number:
+      p.bin_location?.aisle_number ?? p.bin_aisle_number ?? null,
+    bin_shelf_location:
+      p.bin_location?.shelf_location ?? p.bin_shelf_location ?? null,
+  };
+}
+
+/**
+ * Refreshes a single product inside the cached catalog with one
+ * GET /products/:id request, instead of invalidating the whole cache and
+ * forcing an ~80-request rescan on the next bin view. No-op when the cache
+ * is empty — the next visit fetches fresh anyway. New products are appended.
+ */
+export async function syncBinCatalogProduct(
+  productId: number,
+): Promise<void> {
+  const cached = readCache();
+  if (!cached) return;
+  try {
+    const response = await apiClient.get<ProductDetailResponse>(
+      `/products/${productId}`,
+    );
+    const item = toBinProductItem(response.data);
+    const index = cached.findIndex((p) => p.id === productId);
+    if (index >= 0) {
+      cached[index] = item;
+    } else {
+      cached.push(item);
+    }
+    writeCache(cached);
+  } catch {
+    // Leave the cache as-is; the next cold fetch will be correct.
+  }
+}
+
 export function invalidateBinCatalogCache() {
   memoryCache = null;
   if (typeof window !== "undefined") {
@@ -104,7 +171,9 @@ async function loadAllProducts(
   const first = await fetchProductsPage(1);
   const totalPages = first.meta?.totalPages ?? 1;
   const all = [...(first.data ?? [])];
-  onProgress?.(all);
+  // Publish immutable snapshots — `all` keeps growing, and consumers memoize
+  // on the array reference, so passing `all` itself would hide later pages.
+  onProgress?.([...all]);
 
   for (let p = 2; p <= totalPages; p += BATCH_SIZE) {
     const batchPages = Array.from(
@@ -115,7 +184,7 @@ async function loadAllProducts(
     for (const res of responses) {
       all.push(...(res.data ?? []));
     }
-    onProgress?.(all);
+    onProgress?.([...all]);
   }
 
   writeCache(all);

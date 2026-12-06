@@ -45,14 +45,38 @@ export function AddCustomerModal({
   const [companyName, setCompanyName] = useState(
     customer?.wholesale?.company_name ?? "",
   );
-  // Stored as digits only; rendered with thousand separators for readability.
+  // Stored as an editable decimal string; rendered with thousand
+  // separators for readability. Decimals are preserved — credit limits can
+  // hold centavos, and stripping the decimal point would change the amount.
   const [creditLimit, setCreditLimit] = useState(() => {
     const limit = customer?.wholesale?.credit_limit;
-    return limit != null ? String(Math.trunc(limit)) : "";
+    return limit != null ? String(limit) : "";
   });
-  const creditLimitDisplay = creditLimit
-    ? Number(creditLimit).toLocaleString("en-US")
-    : "";
+
+  // Strips grouping separators and currency symbols but keeps digits and a
+  // single decimal point (max 2 decimal places).
+  const sanitizeCreditLimit = (raw: string) => {
+    const cleaned = raw.replace(/[,\s₱]/g, "");
+    const dotIndex = cleaned.indexOf(".");
+    if (dotIndex === -1) return cleaned.replace(/[^\d]/g, "");
+    const intPart = cleaned.slice(0, dotIndex).replace(/[^\d]/g, "");
+    const decPart = cleaned
+      .slice(dotIndex + 1)
+      .replace(/[^\d]/g, "")
+      .slice(0, 2);
+    return `${intPart}.${decPart}`;
+  };
+
+  // Formats the integer part with commas while preserving decimals.
+  const formatCreditLimit = (raw: string) => {
+    if (!raw) return "";
+    const dotIndex = raw.indexOf(".");
+    const intPart = dotIndex === -1 ? raw : raw.slice(0, dotIndex);
+    const decPart = dotIndex === -1 ? null : raw.slice(dotIndex);
+    const formattedInt = intPart ? Number(intPart).toLocaleString("en-US") : "0";
+    return decPart === null ? formattedInt : `${formattedInt}${decPart}`;
+  };
+  const creditLimitDisplay = formatCreditLimit(creditLimit);
 
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState("");
@@ -198,12 +222,10 @@ export function AddCustomerModal({
               <Input
                 id="customer-credit-limit"
                 type="text"
-                inputMode="numeric"
-                placeholder="50,000"
+                inputMode="decimal"
+                placeholder="50,000.00"
                 value={creditLimitDisplay}
-                onChange={(e) =>
-                  setCreditLimit(e.target.value.replace(/[^\d]/g, ""))
-                }
+                onChange={(e) => setCreditLimit(sanitizeCreditLimit(e.target.value))}
                 disabled={isSaving}
               />
             </div>

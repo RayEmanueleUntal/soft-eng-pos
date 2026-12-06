@@ -176,7 +176,9 @@ export function useStaff() {
     }
   }, []);
 
-  // Returns true on success so the modal knows whether to close.
+  // Resolves null on success (modal closes) or the error message on failure
+  // so the modal can show it inline — the page banner sits behind the dialog
+  // overlay and auto-dismisses, so it can't be the only error surface.
   // Payloads are built explicitly to match the backend DTOs — the API
   // rejects unknown fields, so `id` must not be sent on update and
   // `is_active` must not be sent on create (CreateStaffUserDto has no such
@@ -191,7 +193,7 @@ export function useStaff() {
       assigned_role: AssignedRole;
       is_active: boolean;
       password?: string;
-    }): Promise<boolean> => {
+    }): Promise<string | null> => {
       setActionLoading(true);
       try {
         if (staffData.id) {
@@ -205,12 +207,16 @@ export function useStaff() {
             assigned_role: staffData.assigned_role,
             password: staffData.password ?? "",
           });
+          // CreateStaffUserDto has no is_active field, so the account is
+          // created active and deactivated here. The exposure window is this
+          // single PATCH roundtrip; credentials aren't usable until shared.
           if (!staffData.is_active) {
             await updateStaffUser(created.id, { is_active: false });
           }
         }
         closeModal();
-        // Reload first, then show the banner (see handleToggleStatus).
+        // Reload first, then show the banner — loadStaff clears feedback on
+        // start, so showing it before the reload would wipe the message.
         await loadStaff();
         showFeedback(
           "success",
@@ -218,13 +224,14 @@ export function useStaff() {
             ? `Staff member "${staffData.first_name} ${staffData.last_name}" updated successfully.`
             : `New staff member "${staffData.first_name} ${staffData.last_name}" created successfully.`,
         );
-        return true;
+        return null;
       } catch (err) {
-        showFeedback(
-          "error",
-          getApiErrorMessage(err, "Failed to save staff member."),
+        const message = getApiErrorMessage(
+          err,
+          "Failed to save staff member.",
         );
-        return false;
+        showFeedback("error", message);
+        return message;
       } finally {
         setActionLoading(false);
       }

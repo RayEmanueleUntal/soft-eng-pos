@@ -1,8 +1,8 @@
 "use client";
 
 // Add/edit staff modal on the shared FormModal.
-// onSave resolves true on success (modal closes) or false on failure
-// (page AlertBanner already shows the error; modal stays open).
+// onSave resolves null on success (modal closes) or the API error message
+// on failure (shown inline; the page banner sits behind the overlay).
 
 import { useState } from "react";
 import { Staff, AssignedRole } from "@/lib/staff/types";
@@ -23,7 +23,7 @@ interface AddStaffModalProps {
     assigned_role: AssignedRole;
     is_active: boolean;
     password?: string;
-  }) => Promise<boolean>;
+  }) => Promise<string | null>;
   editStaff?: Staff | null;
 }
 
@@ -84,7 +84,7 @@ export function AddStaffModal({
 
     try {
       setSubmitting(true);
-      const saved = await onSave({
+      const saveError = await onSave({
         id: editStaff?.id,
         username: formData.username.trim(),
         first_name: formData.first_name.trim(),
@@ -93,11 +93,13 @@ export function AddStaffModal({
         is_active: formData.is_active,
         password: formData.password ? formData.password : undefined,
       });
-      if (saved) {
+      if (saveError === null) {
         onOpenChange(false);
+      } else {
+        setError(saveError);
       }
     } catch {
-      // onSave surfaces API errors via the page banner; nothing to do here.
+      // onSave surfaces API errors via the returned message; nothing to do here.
     } finally {
       setSubmitting(false);
     }
