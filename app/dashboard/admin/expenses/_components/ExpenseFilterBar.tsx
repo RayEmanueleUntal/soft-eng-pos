@@ -3,6 +3,7 @@
 // Used only by /dashboard/admin/expenses.
 "use client";
 
+import { useEffect, useState } from "react";
 import { Plus, RefreshCw, X } from "lucide-react";
 
 import { FilterBarShell, FilterField } from "@/components/shared/FilterBarShell";
@@ -55,6 +56,12 @@ export function ExpenseFilterBar({
   onCreate,
   loading = false,
 }: ExpenseFilterBarProps) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const hasActiveFilters = Boolean(
     search ||
       filters.category ||
@@ -99,13 +106,13 @@ export function ExpenseFilterBar({
               variant="outline"
               size="icon"
               onClick={onRefresh}
-              disabled={loading}
+              disabled={mounted && loading}
               className="h-9 w-9 rounded-[2px] shrink-0"
               title="Refresh expenses"
               aria-label="Refresh expenses"
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+                className={`h-3.5 w-3.5 ${mounted && loading ? "animate-spin" : ""}`}
               />
             </Button>
             <Button
