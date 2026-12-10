@@ -4,10 +4,9 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, CheckCircle2, Plus, RefreshCw } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/pageheader";
+import { AlertBanner } from "@/components/shared/AlertBanner";
+import { DataTableShell } from "@/components/shared/DataTableShell";
+import { PageShell } from "@/components/shared/PageShell";
 import {
   fetchExpenseDetail,
   fetchExpenses,
@@ -15,10 +14,12 @@ import {
 } from "@/lib/admin/expense-api";
 import {
   EMPTY_EXPENSE_FILTERS,
+  EXPENSE_CATEGORY_LABELS,
   ExpenseDto,
   ExpenseFilters,
+  formatPaymentMethodLabel,
 } from "@/lib/admin/expense-types";
-import { getErrorMessage } from "@/lib/utils";
+import { formatPeso, getErrorMessage } from "@/lib/utils";
 import { CreateExpenseModal } from "./_components/CreateExpenseModal";
 import { DeleteExpenseDialog } from "./_components/DeleteExpenseDialog";
 import { EditExpenseModal } from "./_components/EditExpenseModal";
@@ -42,6 +43,7 @@ export default function ExpensesPage() {
   const [total, setTotal] = React.useState(0);
   const [filters, setFilters] =
     React.useState<ExpenseFilters>(EMPTY_EXPENSE_FILTERS);
+  const [search, setSearch] = React.useState("");
 
   const [createOpen, setCreateOpen] = React.useState(false);
   const [editTarget, setEditTarget] = React.useState<ExpenseDto | null>(null);
@@ -158,90 +160,66 @@ export default function ExpensesPage() {
     else loadExpenses();
   };
 
+  // Keeps search on the rows already loaded for this page. It is not sent to fetchExpenses.
+  const visibleExpenses = React.useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return expenses;
+    return expenses.filter((expense) => expenseMatchesSearch(expense, query));
+  }, [expenses, search]);
+
   return (
-    <div className="flex-1 space-y-6 font-sans">
-      <div className="shrink-0 mt-4 mb-4 flex justify-between">
-        <PageHeader
-          header="Expenses"
-          subheader="Record store operating expenses and review them by category, date range and payment method."
+    <PageShell
+      title="Expenses"
+      subtitle="Record store operating expenses and review them by category, date range and payment method."
+    >
+      <ExpenseFilterBar
+        search={search}
+        onSearchChange={setSearch}
+        filters={filters}
+        onFiltersChange={handleFiltersChange}
+        onRefresh={loadExpenses}
+        onCreate={() => setCreateOpen(true)}
+        loading={loading}
+      />
+
+      {notice && (
+        <AlertBanner
+          variant="success"
+          message={notice}
+          onDismiss={() => setNotice(null)}
         />
-      </div>
+      )}
 
+      {error && (
+        <AlertBanner
+          variant="error"
+          message={error}
+          onDismiss={() => setError(null)}
+          onRetry={loadExpenses}
+        />
+      )}
 
-      <div className="space-y-6 rounded-lg border border-border bg-card p-6 shadow-sm">
-        <div>
-          <ExpenseFilterBar
-            filters={filters}
-            onFiltersChange={handleFiltersChange}
-            onRefresh={loadExpenses}
-            onCreate={() => setCreateOpen(true)}
-            loading={loading}
-          />
-        </div>
-
-        <div className="flex items-center justify-between">
-          <h2 className="text-[15px] font-heading font-semibold text-foreground">
-            Expense History
-          </h2>
-          <span className="text-xs font-mono text-muted-foreground tabular-nums">
-            Total records: {total}
-          </span>
-        </div>
-
-        {notice && (
-          <div
-            role="status"
-            className="flex items-center justify-between gap-3 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-700 animate-in fade-in duration-200"
-          >
-            <span className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-              {notice}
-            </span>
-            <Button
-              variant="ghost"
-              size="xs"
-              onClick={() => setNotice(null)}
-              className="text-emerald-700 hover:bg-emerald-500/20 hover:text-emerald-900"
-            >
-              Dismiss
-            </Button>
-          </div>
-        )}
-
-        {error && (
-          <div
-            role="alert"
-            className="flex items-center justify-between gap-3 break-words rounded-md border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-700 animate-in fade-in duration-200"
-          >
-            <span className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
-              {error}
-            </span>
-            <Button
-              variant="ghost"
-              size="xs"
-              onClick={() => setError(null)}
-              className="text-red-700 hover:bg-red-500/20 hover:text-red-900"
-            >
-              Dismiss
-            </Button>
-          </div>
-        )}
-
+      <DataTableShell
+        title="Expense History"
+        totalRecords={total}
+        pagination={{
+          page,
+          totalPages,
+          totalItems: total,
+          pageSize: PAGE_LIMIT,
+          itemLabel: "expenses",
+          loading,
+          onPageChange: setPage,
+        }}
+      >
         <ExpenseTable
-          expenses={expenses}
+          expenses={visibleExpenses}
           loading={loading}
-          page={page}
-          totalPages={totalPages}
-          total={total}
-          pageSize={PAGE_LIMIT}
           fetchingId={fetchingId}
-          onPageChange={setPage}
           onEdit={handleEditRequest}
           onDelete={setDeleteTarget}
         />
-      </div>
-
+      </DataTableShell>
 
       {createOpen && (
         <CreateExpenseModal
@@ -267,6 +245,21 @@ export default function ExpensesPage() {
           onMissing={handleMissing}
         />
       )}
-    </div>
+    </PageShell>
   );
+}
+
+// Matches the category label, payment method, amount, and notes already on this page.
+function expenseMatchesSearch(expense: ExpenseDto, query: string): boolean {
+  const amount = Number(expense.amount);
+  const fields = [
+    EXPENSE_CATEGORY_LABELS[expense.category] ?? expense.category,
+    formatPaymentMethodLabel(expense.payment_method),
+    expense.payment_method,
+    String(expense.amount),
+    Number.isFinite(amount) ? amount.toFixed(2) : "",
+    Number.isFinite(amount) ? formatPeso(amount) : "",
+    expense.notes ?? "",
+  ];
+  return fields.some((value) => value.toLowerCase().includes(query));
 }

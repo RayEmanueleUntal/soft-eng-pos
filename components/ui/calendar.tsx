@@ -1,7 +1,10 @@
+// Month grid used by the shared date-range filter.
+// Class names come from the project cn helper so the adjustments and expenses pages can load.
+// Day buttons stay on the existing button variants.
 "use client"
 
 import * as React from "react"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 import {
   DayPicker,
   getDefaultClassNames,

@@ -1,16 +1,25 @@
+// Add Product page for the catalog.
+// DetailShell frames ProductForm, which keeps a session draft until a successful save.
+// A failed save stays on this page; success returns to the products list.
 "use client";
 
 import { useRouter } from "next/navigation";
 import { DetailShell } from "@/components/shared/DetailShell";
 import { ProductForm } from "../_components/ProductForm";
 import type { Product } from "@/lib/products/types";
+import { writeProductsListNotice } from "../_components/products-list-notice";
 
 export default function AddProductPage() {
   const router = useRouter();
 
-  const handleSaved = (_product?: Product) => {
+  // Writes the list success notice, then leaves this page. The draft is already cleared.
+  const handleSaved = (product?: Product) => {
+    writeProductsListNotice(
+      product?.name
+        ? `Product "${product.name}" added successfully.`
+        : "Product added successfully.",
+    );
     router.push("/dashboard/products");
-    router.refresh();
   };
 
   return (
