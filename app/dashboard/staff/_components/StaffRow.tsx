@@ -10,16 +10,12 @@ import { Staff, AssignedRole } from "@/lib/staff/types";
 interface StaffRowProps {
   member: Staff;
   onEdit: (staff: Staff) => void;
-  onToggleStatus?: (staff: Staff) => void;
-  isTogglingStatus?: boolean;
   isFetchingDetails?: boolean;
 }
 
 export function StaffRow({
   member,
   onEdit,
-  onToggleStatus,
-  isTogglingStatus = false,
   isFetchingDetails = false,
 }: StaffRowProps) {
   const formatRole = (role: AssignedRole | string) => {
@@ -53,26 +49,15 @@ export function StaffRow({
         )}
       </TableCell>
       <TableCell className="py-2.5">
-        <button
-          type="button"
-          onClick={() => onToggleStatus?.(member)}
-          disabled={isTogglingStatus}
-          title={`Click to set as ${member.is_active ? "Inactive" : "Active"}`}
-          className="focus:outline-none transition-transform active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer inline-flex"
+        <Badge
+          className={`text-[10px] font-mono font-semibold uppercase rounded-[2px] px-2 py-0.5 border shadow-none inline-flex items-center gap-1 transition-colors ${
+            member.is_active
+              ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+              : "bg-muted text-muted-foreground border-border"
+          }`}
         >
-          <Badge
-            className={`text-[10px] font-mono font-semibold uppercase rounded-[2px] px-2 py-0.5 border shadow-none inline-flex items-center gap-1 transition-colors ${
-              member.is_active
-                ? "bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100"
-                : "bg-muted text-muted-foreground border-border hover:bg-muted/80"
-            }`}
-          >
-            {isTogglingStatus && (
-              <Loader2 className="size-2.5 animate-spin text-current" />
-            )}
-            {member.is_active ? "Active" : "Inactive"}
-          </Badge>
-        </button>
+          {member.is_active ? "Active" : "Inactive"}
+        </Badge>
       </TableCell>
       <TableCell className="py-2.5 text-right pr-4">
         <Button

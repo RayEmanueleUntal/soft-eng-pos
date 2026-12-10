@@ -1,36 +1,55 @@
-// components/inventory/bin/AddBinModal.tsx
 "use client";
 
+// Create-bin-location modal on the shared FormModal.
+// API-level failures (including duplicate aisle+shelf tags) are reported to
+// the page via onError so they surface in the AlertBanner; field validation
+// stays inline.
+
 import { useState } from "react";
-import { Loader2, Plus, AlertCircle } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { FormModal } from "@/components/shared/FormModal";
 import {
   createBinLocation,
   CreateBinPayload,
   BinLocation,
   searchBinLocationExact,
 } from "@/lib/bin-locations/bin-locations";
+import { getErrorMessage } from "@/lib/utils";
+
+const DUPLICATE_MESSAGE =
+  "A bin location with this aisle and shelf already exists.";
 
 interface AddBinModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onSuccess: (newBin: BinLocation) => void;
+  onError: (message: string) => void;
 }
 
-export function AddBinModal({ onSuccess }: AddBinModalProps) {
-  const [open, setOpen] = useState(false);
+export function AddBinModal({
+  open,
+  onOpenChange,
+  onSuccess,
+  onError,
+}: AddBinModalProps) {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
   const [aisleNumber, setAisleNumber] = useState("");
   const [shelfLocation, setShelfLocation] = useState("");
+
+  const reset = () => {
+    setAisleNumber("");
+    setShelfLocation("");
+    setErrorMsg(null);
+  };
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next) reset();
+    onOpenChange(next);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,21 +66,21 @@ export function AddBinModal({ onSuccess }: AddBinModalProps) {
     setErrorMsg(null);
 
     try {
+      // Pre-check for a duplicate tag so the user gets a clear conflict message.
       try {
         const existingBin = await searchBinLocationExact({
           aisle_number: normalizedAisle,
           shelf_location: normalizedShelf,
         });
-
         if (existingBin) {
-          setErrorMsg(
-            "Conflict: A bin location with this aisle and shelf already exists.",
-          );
-          setLoading(false);
+          onError(DUPLICATE_MESSAGE);
+          handleOpenChange(false);
           return;
         }
-      } catch (searchErr: any) {
-        if (searchErr?.response?.status !== 404) {
+      } catch (searchErr: unknown) {
+        const status = (searchErr as { response?: { status?: number } })
+          ?.response?.status;
+        if (status !== 404) {
           console.warn("Exact lookup check failed:", searchErr);
         }
       }
@@ -72,24 +91,21 @@ export function AddBinModal({ onSuccess }: AddBinModalProps) {
       };
 
       const createdBin = await createBinLocation(payload);
-
-      setAisleNumber("");
-      setShelfLocation("");
-      setErrorMsg(null);
-      setOpen(false);
+      reset();
+      onOpenChange(false);
       onSuccess(createdBin);
-    } catch (err: any) {
-      const status = err?.response?.status;
+    } catch (err: unknown) {
+      const status = (err as { response?: { status?: number } })?.response
+        ?.status;
       if (status === 409) {
-        setErrorMsg(
-          "Conflict: A bin location with this aisle and shelf already exists.",
-        );
+        onError(DUPLICATE_MESSAGE);
+        handleOpenChange(false);
       } else if (status === 403) {
-        setErrorMsg("Forbidden: ADMIN, MANAGER, or SECRETARY role required.");
+        onError("Forbidden: ADMIN, MANAGER, or SECRETARY role required.");
+        handleOpenChange(false);
       } else {
-        setErrorMsg(
-          err?.response?.data?.message || "Failed to create bin location.",
-        );
+        onError(getErrorMessage(err, "Failed to create bin location."));
+        handleOpenChange(false);
       }
     } finally {
       setLoading(false);
@@ -97,108 +113,62 @@ export function AddBinModal({ onSuccess }: AddBinModalProps) {
   };
 
   return (
-    <>
-      <div className="lg:col-start-5 flex lg:justify-end">
-        <Button
-          onClick={() => {
-            setErrorMsg(null);
-            setOpen(true);
-          }}
-          className="h-9 px-4 font-semibold text-xs tracking-wider bg-[#0060B2] hover:bg-[#004888] text-white rounded-md shadow-none"
-        >
-          <Plus className="mr-1.5 h-4 w-4" />
-          <span>Add Bin Location</span>
-        </Button>
-      </div>
-      
+    <FormModal
+      open={open}
+      onOpenChange={handleOpenChange}
+      title="Create Bin Location"
+      description="Register a new aisle and shelf coordinate for warehouse storage."
+      size="md"
+    >
+      <form onSubmit={handleSubmit} className="grid gap-4 py-2">
+        {errorMsg && (
+          <p className="text-xs text-destructive">{errorMsg}</p>
+        )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-[420px] border-[#CBD5E1] rounded-sm p-5 bg-white shadow-md">
-          <DialogHeader className="border-b border-[#E2E8F0] pb-3">
-            <DialogTitle className="font-['Space_Grotesk'] text-base font-bold text-[#0F172A] tracking-tight">
-              Create Bin Location
-            </DialogTitle>
-          </DialogHeader>
+        <div className="grid gap-1.5">
+          <Label htmlFor="aisle_number">
+            Aisle Number / Code <span className="text-destructive">*</span>
+          </Label>
+          <Input
+            id="aisle_number"
+            placeholder="e.g. AISLE-01"
+            value={aisleNumber}
+            onChange={(e) => setAisleNumber(e.target.value.toUpperCase())}
+            className="h-9 font-mono uppercase"
+            required
+          />
+        </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4 pt-3">
-            {errorMsg && (
-              <div className="flex items-center justify-between gap-2 text-xs font-sans p-3 bg-red-50 border border-red-200 text-red-700 rounded-[4px] animate-in fade-in duration-200">
-                <div className="flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
-                  <span>{errorMsg}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setErrorMsg(null)}
-                  className="text-red-700 hover:text-red-950 font-mono text-xs px-1"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
+        <div className="grid gap-1.5">
+          <Label htmlFor="shelf_location">
+            Shelf Location Identifier{" "}
+            <span className="text-destructive">*</span>
+          </Label>
+          <Input
+            id="shelf_location"
+            placeholder="e.g. SHELF-B"
+            value={shelfLocation}
+            onChange={(e) => setShelfLocation(e.target.value.toUpperCase())}
+            className="h-9 font-mono uppercase"
+            required
+          />
+        </div>
 
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="aisle_number"
-                className="text-xs font-medium text-[#414751]"
-              >
-                Aisle Number / Code <span className="text-[#BA1A1A]">*</span>
-              </Label>
-              <Input
-                id="aisle_number"
-                placeholder="e.g. AISLE-01"
-                value={aisleNumber}
-                onChange={(e) => setAisleNumber(e.target.value.toUpperCase())}
-                className="h-8 text-xs font-mono uppercase border-[#CBD5E1] focus-visible:ring-1 focus-visible:ring-[#0060B2] rounded-sm"
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="shelf_location"
-                className="text-xs font-medium text-[#414751]"
-              >
-                Shelf Location Identifier{" "}
-                <span className="text-[#BA1A1A]">*</span>
-              </Label>
-              <Input
-                id="shelf_location"
-                placeholder="e.g. SHELF-B"
-                value={shelfLocation}
-                onChange={(e) => setShelfLocation(e.target.value.toUpperCase())}
-                className="h-8 text-xs font-mono uppercase border-[#CBD5E1] focus-visible:ring-1 focus-visible:ring-[#0060B2] rounded-sm"
-                required
-              />
-            </div>
-
-            <DialogFooter className="pt-3 border-t border-[#E2E8F0] gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setOpen(false)}
-                className="h-8 text-xs border-[#CBD5E1] text-[#0F172A] hover:bg-[#F1F5F9] rounded-sm"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={loading}
-                className="h-8 text-xs bg-[#0060B2] hover:bg-[#004888] text-white font-semibold rounded-sm px-4"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                    Saving...
-                  </>
-                ) : (
-                  "Save Bin Location"
-                )}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </>
+        <div className="mt-2 flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => handleOpenChange(false)}
+            disabled={loading}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={loading}>
+            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {loading ? "Saving..." : "Save Bin Location"}
+          </Button>
+        </div>
+      </form>
+    </FormModal>
   );
 }

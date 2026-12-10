@@ -5,7 +5,7 @@ import { TablePagination } from "@/components/ui/table-pagination";
 import { cn } from "@/lib/utils";
 
 interface DataTableShellProps {
-  title?: string;
+  title?: React.ReactNode;
   totalRecords?: number;
   headerRight?: React.ReactNode;
   children: React.ReactNode;

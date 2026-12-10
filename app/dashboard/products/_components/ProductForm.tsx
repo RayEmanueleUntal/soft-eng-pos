@@ -28,6 +28,7 @@ import {
 } from "@/lib/products/types";
 import { useProductCategories } from "@/lib/products/product-categories";
 import { apiClient } from "@/lib/api";
+import { syncBinCatalogProduct } from "@/lib/bin-locations/bin-products";
 import { formatPeso, getErrorMessage } from "@/lib/utils";
 import { BinLocationSelect } from "./BinLocationSelect";
 import { useFormDraft } from "@/lib/utils/useFormDraft";
@@ -522,6 +523,7 @@ function ProductFormEditor({
           name: formData.name.trim(),
         };
 
+      void syncBinCatalogProduct(savedProduct.id);
       if (usingDraft) {
         draftState?.clear();
       }

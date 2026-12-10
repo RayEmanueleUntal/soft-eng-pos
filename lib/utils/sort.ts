@@ -71,6 +71,8 @@ export interface SortAccessors<T> {
   getCost?: (item: T) => number;
   getDate?: (item: T) => string | number | Date;
   getId?: (item: T) => number;
+  getCreditLimit?: (item: T) => number | null | undefined;
+  getOutstanding?: (item: T) => number | null | undefined;
 }
 
 /**
@@ -226,6 +228,28 @@ export function sortItems<T>(
   const copy = [...items];
 
   copy.sort((a, b) => {
+    // Credit/outstanding sorts treat missing values (retail customers with
+    // no wholesale profile) as always-last regardless of direction.
+    if (
+      sortKey === "CREDIT_LIMIT_ASC" ||
+      sortKey === "CREDIT_LIMIT_DESC" ||
+      sortKey === "OUTSTANDING_ASC" ||
+      sortKey === "OUTSTANDING_DESC"
+    ) {
+      const getValue = sortKey.startsWith("CREDIT_LIMIT")
+        ? accessors.getCreditLimit
+        : accessors.getOutstanding;
+      const av = getValue?.(a);
+      const bv = getValue?.(b);
+      const aMissing = av === null || av === undefined;
+      const bMissing = bv === null || bv === undefined;
+      if (aMissing && bMissing) return 0;
+      if (aMissing) return 1;
+      if (bMissing) return -1;
+      const diff = (av as number) - (bv as number);
+      return sortKey.endsWith("ASC") ? diff : -diff;
+    }
+
     switch (sortKey) {
       case "NAME_ASC":
         return (accessors.getName?.(a) ?? "").localeCompare(
