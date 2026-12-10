@@ -112,13 +112,15 @@ export function MovementFilterBar({
             >
               <RefreshCw className="h-3.5 w-3.5" />
             </Button>
-            <Button
+            
+            {/* <Button
               type="button"
               onClick={() => setAdjustOpen(true)}
               className="h-9 px-4 font-semibold text-xs tracking-wider bg-[#0060B2] hover:bg-[#004888] text-white rounded-md shadow-none"
             >
               Adjust Stock
             </Button>
+            */}
           </div>
         }
       >
