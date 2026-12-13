@@ -23,26 +23,45 @@ function buildListParams(params: FetchShipmentsParams) {
   };
 }
 
+// The API returns { data, meta: { total, page, limit, totalPages } }.
+interface ApiPaginatedShipments {
+  data: Shipment[];
+  meta: { total: number; page: number; limit: number; totalPages: number };
+}
+
+// Maps the API shape to the shape the shipments hook already expects.
+function toPaginatedShipments(res: ApiPaginatedShipments): PaginatedShipments {
+  return {
+    items: res.data ?? [],
+    meta: {
+      totalItems: res.meta?.total ?? 0,
+      totalPages: res.meta?.totalPages ?? 1,
+      currentPage: res.meta?.page ?? 1,
+      itemsPerPage: res.meta?.limit ?? 10,
+    },
+  };
+}
+
 // Active deliveries (PENDING or DISPATCHED), oldest dispatch first (GET /shipments/active).
 export async function fetchActiveShipments(
   params: FetchShipmentsParams = {},
 ): Promise<PaginatedShipments> {
-  const response = await apiClient.get<PaginatedShipments>(
+  const response = await apiClient.get<ApiPaginatedShipments>(
     "/shipments/active",
     { params: buildListParams(params) },
   );
-  return response.data;
+  return toPaginatedShipments(response.data);
 }
 
 // Completed deliveries (DELIVERED), newest first (GET /shipments/history).
 export async function fetchShipmentHistory(
   params: FetchShipmentsParams = {},
 ): Promise<PaginatedShipments> {
-  const response = await apiClient.get<PaginatedShipments>(
+  const response = await apiClient.get<ApiPaginatedShipments>(
     "/shipments/history",
     { params: buildListParams(params) },
   );
-  return response.data;
+  return toPaginatedShipments(response.data);
 }
 
 // One shipment with forwarder and transaction summaries (GET /shipments/{id}).
