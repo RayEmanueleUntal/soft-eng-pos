@@ -23,10 +23,12 @@ export interface Supplier {
 
 export interface PaginatedSuppliersResponse {
   data: Supplier[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
 }
 
 export interface SupplierFormData {
@@ -91,8 +93,8 @@ export async function fetchSuppliers(params?: {
   const items = response.data.data || [];
   return {
     data: items.map(mapSupplier),
-    total: response.data.total ?? 0,
-    totalPages: response.data.totalPages ?? 1,
+    total: response.data.meta?.total ?? 0,
+    totalPages: response.data.meta?.totalPages ?? 1,
   };
 }
 
